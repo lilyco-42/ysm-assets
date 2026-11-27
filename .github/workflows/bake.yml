@@ -1,0 +1,68 @@
+name: Bake YSM assets -> Release + Pages manifest
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  ALLTHEYSM_API: https://api.alltheysm.st
+  RELEASE_TAG: assets-latest
+  MAX_MODELS: '40'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.bake.outputs.count }}
+      tag: ${{ env.RELEASE_TAG }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install deps
+        run: pip install requests Pillow
+
+      - name: Discover + download + bake
+        id: bake
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/bake_all.py
+
+      - name: Validate manifest
+        run: python3 scripts/validate.py
+
+      - name: Upload Pages artifact (manifest only, tiny)
+        if: steps.bake.outputs.count != '0'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.count != '0'
+    runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
