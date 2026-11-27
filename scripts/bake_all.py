@@ -140,7 +140,7 @@ def main():
             versions = meta.get("versions") or []
             if not versions:
                 continue
-            ver = meta.get("latestVersion") or versions[-1]["version"]
+            ver = versions[-1].get("version") or meta.get("latestVersion")
             zpath = RAW / f"{mid}.zip"
             print(f"  downloading {mid}@{ver} ...", flush=True)
             if not http_download(f"{API}/v1/download/{mid}/{ver}?format=zip", zpath):
